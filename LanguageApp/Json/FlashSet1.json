@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "Japanese": "Taberu",
+    "English": "Eat",
+    "URL": ""
+  },
+  {
+    "id": 2,
+    "Japanese": "Nomu",
+    "English": "Drink",
+    "URL": ""
+  },
+  {
+    "id": 3,
+    "Japanese": "Miru",
+    "English": "See / Watch",
+    "URL": ""
+  },
+  {
+    "id": 4,
+    "Japanese": "Kiku",
+    "English": "Listen / Hear",
+    "URL": ""
+  },
+  {
+    "id": 5,
+    "Japanese": "Yomu",
+    "English": "Read",
+    "URL": ""
+  },
+  {
+    "id": 6,
+    "Japanese": "Kaku",
+    "English": "Write",
+    "URL": ""
+  },
+  {
+    "id": 7,
+    "Japanese": "Iku",
+    "English": "Go",
+    "URL": ""
+  },
+  {
+    "id": 8,
+    "Japanese": "Kuru",
+    "English": "Come",
+    "URL": ""
+  },
+  {
+    "id": 9,
+    "Japanese": "Kaeru",
+    "English": "Return / Go home",
+    "URL": ""
+  },
+  {
+    "id": 10,
+    "Japanese": "Suru",
+    "English": "Do",
+    "URL": ""
+  },
+  {
+    "id": 11,
+    "Japanese": "Benkyou suru",
+    "English": "Study",
+    "URL": ""
+  },
+  {
+    "id": 12,
+    "Japanese": "Hanasu",
+    "English": "Speak / Talk",
+    "URL": ""
+  },
+  {
+    "id": 13,
+    "Japanese": "Au",
+    "English": "Meet",
+    "URL": ""
+  },
+  {
+    "id": 14,
+    "Japanese": "Kau",
+    "English": "Buy",
+    "URL": ""
+  },
+  {
+    "id": 15,
+    "Japanese": "Neru",
+    "English": "Sleep",
+    "URL": ""
+  },
+  {
+    "id": 16,
+    "Japanese": "Okiru",
+    "English": "Wake up",
+    "URL": ""
+  },
+  {
+    "id": 17,
+    "Japanese": "Wakaru",
+    "English": "Understand",
+    "URL": ""
+  },
+  {
+    "id": 18,
+    "Japanese": "Tatsu",
+    "English": "Stand",
+    "URL": ""
+  },
+  {
+    "id": 19,
+    "Japanese": "Suwaru",
+    "English": "Sit",
+    "URL": ""
+  },
+  {
+    "id": 20,
+    "Japanese": "Hajimaru",
+    "English": "Begin / Start",
+    "URL": ""
+  }
+]

@@ -1,0 +1,71 @@
+@inject  NavigationManager manager
+
+<div class="container">
+    
+    <button @onclick="Navigate" class="button-style">
+        <img src="@Image" />
+    </button>
+    
+</div>
+
+<style>
+    .container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 12px;
+    }
+
+    .button-style {
+        width: 100%;
+        max-width: 280px;
+        aspect-ratio: 16 / 9;
+        padding: 0;
+        border: none;
+        border-radius: 16px;
+        overflow: hidden;
+        cursor: pointer;
+        background: #222;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .button-style img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.35s ease;
+    }
+
+    .button-style:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+    }
+
+    .button-style:hover img {
+        transform: scale(1.06);
+    }
+
+    .button-style:active {
+        transform: translateY(-1px) scale(0.98);
+    }
+
+    .button-style:focus-visible {
+        outline: 3px solid #5b9dff;
+        outline-offset: 4px;
+    }
+</style>
+
+@code {
+    [Parameter] public string Image { get; set; } = "";
+    [Parameter] public string URI { get; set; } = "";
+
+    private void Navigate()
+    {
+        if (URI != null)
+        {
+            manager.NavigateTo(URI);
+        }
+    }
+}
