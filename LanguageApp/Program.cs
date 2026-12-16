@@ -5,8 +5,6 @@ using Blazorise.Bootstrap5;
 using Blazorise.Icons.FontAwesome;
 using LanguageApp;
 using LanguageApp.MarkUpComponents;
-using WebApplicationTestSQL;
-using WebLASolution.Client;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");

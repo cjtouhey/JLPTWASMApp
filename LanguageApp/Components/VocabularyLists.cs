@@ -1,4 +1,3 @@
-namespace WebApplicationTestSQL;
 
 public class VocabularyLists
 {
