@@ -1,11 +1,8 @@
 @page "/FlashCards"
 @implements IDisposable
-@using System
-@using Microsoft.AspNetCore.Components.Web
 @inject VocabularyLists Vocab
 @inject CurrentLevel currentLevel
-@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
-
+@using LanguageApp.AnimationComponents
 
 <div class="Title">FLASH CARD PRACTICE</div>
 <div class="holder">

@@ -1,10 +1,8 @@
 @page "/MemoryFlashCardGame"
 @implements IDisposable
-@using System
-@using Microsoft.AspNetCore.Components.Web
 @inject VocabularyLists Vocab
 @inject CurrentLevel currentLevel
-@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@using LanguageApp.AnimationComponents
 
 <div class="holder">
     @if (CardState == cardState.CardsIn && CurrentRoundCards.Count >= 3)
