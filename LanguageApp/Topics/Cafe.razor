@@ -1,0 +1,413 @@
+@page "/Cafe"
+@implements IDisposable
+
+<style>
+    .SNS-Container {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        max-width: 900px;
+        min-height: 420px;
+        margin: 16px auto;
+        padding: 16px;
+        background-color: #8cabd9;
+        border: 3px solid #1d4ed8;
+        border-radius: 14px;
+        box-sizing: border-box;
+    }
+
+    .left-Col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px;
+        background-color: rgba(255, 255, 255, 0.25);
+        border-radius: 10px;
+    }
+
+    .right-Col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px;
+        background-color: rgba(255, 255, 255, 0.2);
+        border-radius: 10px;
+    }
+
+    .chat-bubble {
+        max-width: 85%;
+        padding: 10px 14px;
+        border-radius: 14px;
+        line-height: 1.5;
+    }
+
+    .chat-bubble.incoming {
+        background-color: #ffffff;
+        color: #111827;
+    }
+
+    .chat-bubble.outgoing {
+        background-color: #06c755;
+        color: #ffffff;
+    }
+
+    .typing-dots {
+        padding: 8px 12px;
+        background-color: #ffffff;
+        border-radius: 12px;
+    }
+
+    .response-choices {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .response-choices button {
+        text-align: left;
+        padding: 10px 12px;
+        background-color: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .debug-banner {
+        max-width: 900px;
+        margin: 12px auto;
+        padding: 8px 12px;
+        background: #fef3c7;
+        border: 1px solid #f59e0b;
+        font-family: monospace;
+        font-size: 0.9rem;
+    }
+</style>
+
+<div class="debug-banner">
+    DEBUG /Cafe — State: @stateMachine | Dots: @currentDots | Spawned: @spawnCompleted | Messages: @chatMessages.Count
+    @if (!string.IsNullOrEmpty(debugError))
+    {
+        <div style="color: #b91c1c; font-weight: bold;">Error: @debugError</div>
+    }
+</div>
+
+<div class="SNS-Container">
+    
+    <div class="left-Col">
+        @foreach (var msg in chatMessages.Where(m => !m.IsUser))
+        {
+            <div class="chat-bubble incoming">@msg.Text</div>
+        }
+
+        @if (!spawnCompleted && currentDots > 0)
+        {
+            <div class="typing-dots">
+                @for (int i = 0; i < currentDots; i++)
+                {
+                    <span>●</span>
+                }
+            </div>
+        }
+    </div>
+    
+    <div class="right-Col">
+        @foreach (var msg in chatMessages.Where(m => m.IsUser))
+        {
+            <div class="chat-bubble outgoing">@msg.Text</div>
+        }
+
+        @if (stateMachine == StateMachine.send)
+        {
+            <div class="response-choices">
+                @for (int i = 0; i < responses.Length; i++)
+                {
+                    var index = i;
+                    var optionText = responses[index];
+                    if (!string.IsNullOrEmpty(optionText))
+                    {
+                        <button type="button"
+                                @ref="responsesButtons[index]"
+                                @onclick="() => SelectResponse(index)">
+                            @optionText
+                        </button>
+                    }
+                }
+            </div>
+        }
+
+        @if (stateMachine == StateMachine.finish)
+        {
+            <div class="conversation-summary">
+                Conversation complete!
+            </div>
+        }
+    </div>
+    
+    
+</div>
+
+@code {
+
+    // this component is for a conversation simulator for JLPT level conversation practice
+    // its supose to mimic the UI of Line or other messengers to make it more interactive
+    // I have not made the DB fr language yet. I am making the frame work
+    // Still thinking where to store language / what is easier to update SQL or JSON... 
+    
+    //For simulating the dots on a social media 
+    float messageDotTime = 300; // Fast for debugging (change back to 3000 when happy)
+    
+    //Message sending props... to give time for students to take a break and to relate real world SNS
+    
+    int dotSpawnMax = 5; // Spawn five dots before displaying message. 
+    int startAmount = 0;
+    int currentDots = 0; 
+    bool spawnCompleted; 
+    
+    //Async tast tokens
+    CancellationTokenSource? cts;
+
+    
+    // State machine ini 
+    StateMachine stateMachine = StateMachine.Ini;
+
+    string? [] responses = new string [3]; // Nullable 
+    ElementReference[] responsesButtons = new ElementReference[3];
+
+    string? currentCorrectResponse; // Assign from response array on spawn message 
+    int? currentCorrectIndex = null; // Also assign on spawn message 
+    
+    bool wasCorrect,wasIncorrect;
+
+
+    float? messageScrollPercent;
+    private string? debugError;
+
+    private record ChatTurn(string Text, bool IsUser);
+    private readonly List<ChatTurn> chatMessages = new();
+    private int turnIndex = 0;
+
+    // Sample placeholder script in Romaji until SQL content loader is wired up
+    private record DialogueNode(string BotPrompt, string[] Choices, int CorrectIndex, string CorrectReply, string WrongReply);
+    private readonly List<DialogueNode> sampleScript = new()
+    {
+        new(
+            "Yaa! Konshuumatsu hima? Issho ni gohan demo dou?",
+            new[] { "Ii ne! Doyoubi nara daijoubu da yo.", "Oishii desu ne.", "Kinou tabemashita." },
+            0,
+            "Yatta! Ja, 6-ji ni eki mae de machiawase shiyou!",
+            "E? Haha, chotto hanashi ga kamiattenai kamo! Mou ikkai kiite ne."
+        ),
+        new(
+            "Nanika tabetai mono aru? Raamen toka izakaya toka.",
+            new[] { "Raamen ga ii na! Oishii mise shitteru?", "Densha de ikimasu.", "Ikura desu ka?" },
+            0,
+            "Makasete! Eki no chikaku ni meccha umai mise aru yo.",
+            "Uun, tabemono no hanashi shiteru n dakedo naa!"
+        )
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        cts = new CancellationTokenSource();
+        await StateEvaluateAsync(cts.Token);
+    }
+
+    async Task StateEvaluateAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                switch (stateMachine) 
+                {
+                        //Flow INI > Sending dots ....  > 
+                        
+                        // Initialize conversation practice game ENTRY
+                        case StateMachine.Ini:
+                            chatMessages.Clear();
+                            turnIndex = 0;
+                            wasCorrect = false;
+                            wasIncorrect = false;
+                            spawnCompleted = false;
+                            currentDots = startAmount;
+                            stateMachine = StateMachine.wait;
+                            StateHasChanged();
+                        break;
+                        
+                        // Waits for .... spawn 
+                        case StateMachine.wait:
+                            spawnCompleted = false;
+                            currentDots = startAmount;
+                            await spawnDots(token);
+                            if (!token.IsCancellationRequested && spawnCompleted)
+                            {
+                                stateMachine = StateMachine.spawnMessage;
+                                StateHasChanged();
+                            }
+                            break;
+                            
+                            case StateMachine.spawnMessage:
+                                if (turnIndex < sampleScript.Count)
+                                {
+                                    var node = sampleScript[turnIndex];
+                                    chatMessages.Add(new ChatTurn(node.BotPrompt, IsUser: false));
+
+                                    for (int i = 0; i < responses.Length; i++)
+                                    {
+                                        responses[i] = i < node.Choices.Length ? node.Choices[i] : null;
+                                    }
+
+                                    currentCorrectIndex = node.CorrectIndex;
+                                    currentCorrectResponse = responses[node.CorrectIndex];
+                                    wasCorrect = false;
+                                    wasIncorrect = false;
+
+                                    stateMachine = StateMachine.send;
+                                }
+                                else
+                                {
+                                    stateMachine = StateMachine.finish;
+                                }
+                                StateHasChanged();
+                                break;
+                        
+                        // Sends / Spawns the chatbots first message left collum green textbox 
+                        case StateMachine.send:
+                            // Yields here until SelectResponse(int) advances the state machine
+                            await Task.Delay(100, token);
+                            break;
+                        
+                        case StateMachine.correct:
+                            wasCorrect = true;
+                            wasIncorrect = false;
+                            if (turnIndex < sampleScript.Count)
+                            {
+                                chatMessages.Add(new ChatTurn(sampleScript[turnIndex].CorrectReply, IsUser: false));
+                            }
+                            turnIndex++;
+                            stateMachine = StateMachine.loop;
+                            StateHasChanged();
+                            break;
+                            
+                            case StateMachine.wrong:
+                                wasCorrect = false;
+                                wasIncorrect = true;
+                                if (turnIndex < sampleScript.Count)
+                                {
+                                    chatMessages.Add(new ChatTurn(sampleScript[turnIndex].WrongReply, IsUser: false));
+                                }
+                                stateMachine = StateMachine.loop;
+                                StateHasChanged();
+                                break;
+                                
+                                
+                            
+                            // loops back to the wait 
+                        case StateMachine.loop:
+                            if (turnIndex >= sampleScript.Count && wasCorrect)
+                            {
+                                stateMachine = StateMachine.finish;
+                            }
+                            else
+                            {
+                                stateMachine = StateMachine.wait;
+                            }
+                            StateHasChanged();
+                            break;
+                            
+                            case StateMachine.finish:
+                                StateHasChanged();
+                                return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected when component is disposed or navigated away from
+        }
+        catch (Exception ex)
+        {
+            debugError = ex.ToString();
+            StateHasChanged();
+        }
+    }
+
+    private void SelectResponse(int choiceIndex)
+    {
+        if (stateMachine != StateMachine.send) return;
+
+        var chosenText = responses[choiceIndex];
+        if (!string.IsNullOrEmpty(chosenText))
+        {
+            chatMessages.Add(new ChatTurn(chosenText, IsUser: true));
+        }
+
+        if (currentCorrectIndex.HasValue && choiceIndex == currentCorrectIndex.Value)
+        {
+            stateMachine = StateMachine.correct;
+        }
+        else
+        {
+            stateMachine = StateMachine.wrong;
+        }
+
+        StateHasChanged();
+    }
+    
+    async Task spawnDots(CancellationToken? token = null)
+    {
+        var effectiveToken = token ?? cts?.Token ?? CancellationToken.None;
+
+        // task wait spawn wait until 
+        while (currentDots < dotSpawnMax && spawnCompleted != true)
+        {
+            await Task.Delay((int)messageDotTime, effectiveToken);
+            currentDots++;
+            StateHasChanged();
+        }
+
+        // Reset Conditions. 
+        if (currentDots >= dotSpawnMax)
+        {
+            spawnCompleted = true;
+            currentDots = 0;
+            StateHasChanged();
+        }
+        
+    }
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+    
+    
+    
+
+    public enum StateMachine 
+    {
+        Ini, // Inis objects
+        wait,  // Waits for message using ... co-routine
+        spawnMessage, // Spawns CPUS Language problem 
+        send,  //User sends answer 
+        wrong, // add to loop with wrong reply
+        correct, // add to loop with right reply 
+        loop, // Loops
+        finish // finishes when the conversation is concluded. 
+        
+    }
+    ////////
+    ///
+    /// Started with a state machine that uses async updates to simulate UI changes. 
+    /// 
+    /// 
+    /// 
+
+}

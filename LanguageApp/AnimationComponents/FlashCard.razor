@@ -1,0 +1,62 @@
+<div class="flashcard @(flipped ? "is-flipped" : "")" @onclick="() => flipped = !flipped">
+    <div class="flashcard-front">
+        @FrontCard
+        <span>@FrontText</span>
+    </div>
+    <div class="flashcard-back">
+        @BackCard
+        <span>@BackText</span>
+    </div>
+</div>
+
+<style>
+    .flashcard {
+        align-content: center;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+        width: 200px;
+        height: 150px;
+        transition: transform 0.6s;
+        transform-style: preserve-3d;
+        cursor: pointer;
+        font: bold 14px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+        transition: transform 0.6s, box-shadow 0.3s;
+        transform-style: preserve-3d;
+        border-radius: 12px; /* optional, makes the glow look cleaner */
+        box-shadow: 0 0 15px rgba(0, 170, 255, 0.7);
+    }
+
+    .flashcard.is-flipped {
+        transform: rotateY(180deg);
+    }
+
+    .flashcard-front,
+    .flashcard-back {
+        display: flex;
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        backface-visibility: hidden;
+        align-content: center;
+        justify-content: center;
+        align-items: center;
+        top: 5px;
+    }
+
+    .flashcard-back {
+        transform: rotateY(180deg);
+        align-content: center;
+        justify-content: center;
+        align-items: center;
+    }
+</style>
+
+@code {
+[Parameter] public string FrontText { get; set; }
+[Parameter] public string BackText { get; set; } 
+[Parameter] public RenderFragment? FrontCard { get; set; }
+[Parameter] public RenderFragment? BackCard { get; set; }
+
+private bool flipped = false;
+}

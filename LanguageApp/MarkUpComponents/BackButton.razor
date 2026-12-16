@@ -1,0 +1,36 @@
+@inject NavigationManager Nav
+
+<button class="back-btn" @onclick='() => NavigateBack()'>
+    ← Levels
+</button>
+
+@code
+{
+    [Parameter, EditorRequired]
+    public string Uri { get; set; } = "/levels";
+
+    private void NavigateBack()
+    {
+        Nav.NavigateTo(Uri);
+    }
+
+}
+
+<style>
+
+    .back-btn {
+        background: rgba(255, 255, 255, 0.15);
+        border: none;
+        color: white;
+        padding: 0.4rem 0.9rem;
+        border-radius: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+
+    .back-btn:hover {
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+</style>

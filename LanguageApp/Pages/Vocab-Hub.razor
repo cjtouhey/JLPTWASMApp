@@ -1,0 +1,149 @@
+@page "/vocab-hub"
+@inject NavigationManager Nav
+@* Uncomment and replace with your actual injected level service *@
+@* @inject LevelStateService CurrentLevel *@
+
+<div class="hub-container" style="--level-accent: @CurrentLevel.AccentColor; --level-accent-dark: @CurrentLevel.AccentDarkColor;">
+
+    <!-- Top Level Header Banner -->
+    <header class="level-header">
+        <div class="header-top">
+            <BackButton Uri="/JLPTSelect" />
+        </div>
+
+        <div class="level-info">
+            <span class="level-tag">LEVEL @CurrentLevel.LevelNumber</span>
+            <h1>@CurrentLevel.Title</h1>
+            <p class="level-desc">@CurrentLevel.Description</p>
+        </div>
+
+        <div class="mastery-wrapper">
+            <div class="mastery-labels">
+                <span>Level Mastery</span>
+                <span><strong>@CurrentLevel.MasteredWords</strong> / @CurrentLevel.TotalWords Words</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" style="width: @(MasteryPercentage)%"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Study Modes Bento Grid -->
+    <main class="bento-grid">
+        @for (int i = 0; i < StudyModes.Count; i++)
+        {
+            var mode = StudyModes[i];
+            var delay = $"{i * 0.08}s";
+
+            <button class="mode-card @(mode.IsFeatured ? "featured" : "")"
+                    style="animation-delay: @delay"
+                    @onclick="() => SelectMode(mode.Route)">
+
+                @if (!string.IsNullOrEmpty(mode.BadgeText))
+                {
+                    <span class="status-badge @mode.BadgeType">@mode.BadgeText</span>
+                }
+
+                <div class="card-icon">@mode.Icon</div>
+
+                <div class="card-body">
+                    <h3>@mode.Title</h3>
+                    <p>@mode.Description</p>
+                </div>
+
+                <div class="card-footer">
+                    <span class="xp-pill">+@mode.XpReward XP</span>
+                    <span class="arrow-indicator">→</span>
+                </div>
+            </button>
+        }
+    </main>
+</div>
+
+@code {
+    // Replace this mock object with your injected state service
+    private LevelContext CurrentLevel { get; set; } = new()
+    {
+        LevelNumber = 4,
+        Title = "Everyday Conversations",
+        Description = "Master essential phrases for ordering food, asking directions, and small talk.",
+        MasteredWords = 14,
+        TotalWords = 25,
+        StreakDays = 5,
+        AccentColor = "#6366f1",
+        AccentDarkColor = "#4338ca"
+    };
+
+    private int MasteryPercentage => CurrentLevel.TotalWords == 0
+        ? 0
+        : (int)((double)CurrentLevel.MasteredWords / CurrentLevel.TotalWords * 100);
+
+    private List<StudyModeItem> StudyModes { get; set; } = new();
+
+    protected override void OnInitialized()
+    {
+        StudyModes = new List<StudyModeItem>
+        {
+            new()
+            {
+                Title = "Flashcards",
+                Description = "Flip through vocabulary cards to test recognition and recall.",
+                Icon = "🗂️",
+                Route = "/FlashCards",
+                XpReward = 25,
+                BadgeText = "Core",
+                BadgeType = "info"
+            },
+            new()
+            {
+                Title = "Flash Memory Game",
+                Description = "Study a set of cards against the clock, then recall meanings under pressure.",
+                Icon = "⚡",
+                Route = "/MemoryFlashCardGame",
+                XpReward = 50,
+                IsFeatured = true,
+                BadgeText = "Timed",
+                BadgeType = "urgent"
+            },
+            new()
+            {
+                Title = "Pronunciation Practice",
+                Description = "Listen, repeat, and practice natural spoken Japanese rhythm and accuracy.",
+                Icon = "🎙️",
+                Route = "/study/pronunciation",
+                XpReward = 35,
+                BadgeText = "Speaking",
+                BadgeType = "info"
+            }
+        };
+    }
+
+    private void SelectMode(string route)
+    {
+        Nav.NavigateTo(route);
+    }
+
+    public class LevelContext
+    {
+        public int LevelNumber { get; set; }
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public int MasteredWords { get; set; }
+        public int TotalWords { get; set; }
+        public int StreakDays { get; set; }
+        public string AccentColor { get; set; } = "#6366f1";
+        public string AccentDarkColor { get; set; } = "#4338ca";
+    }
+
+    public class StudyModeItem
+    {
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public string Route { get; set; } = "";
+        public int XpReward { get; set; }
+        public bool IsFeatured { get; set; }
+        public string? BadgeText { get; set; }
+        public string BadgeType { get; set; } = "info";
+    }
+}

@@ -1,0 +1,238 @@
+.hub-container {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 1.5rem;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: #1e293b;
+}
+
+/* Header Banner */
+.level-header {
+    background: linear-gradient(135deg, var(--level-accent), var(--level-accent-dark));
+    color: white;
+    padding: 1.75rem;
+    border-radius: 24px;
+    margin-bottom: 2rem;
+    box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.2);
+}
+
+.header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+}
+
+
+.streak-pill {
+    background: rgba(0, 0, 0, 0.2);
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.level-tag {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    opacity: 0.85;
+}
+
+.level-info h1 {
+    margin: 0.2rem 0 0.5rem 0;
+    font-size: 1.85rem;
+    font-weight: 800;
+}
+
+.level-desc {
+    margin: 0;
+    opacity: 0.9;
+    font-size: 0.95rem;
+    max-width: 600px;
+}
+
+/* Progress Bar */
+.mastery-wrapper {
+    margin-top: 1.5rem;
+    background: rgba(0, 0, 0, 0.15);
+    padding: 0.9rem 1.1rem;
+    border-radius: 16px;
+}
+
+.mastery-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
+}
+
+.progress-track {
+    height: 10px;
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: #fbbf24;
+    border-radius: 999px;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Bento Grid */
+.bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.15rem;
+}
+
+/* Tactile 3D Cards */
+.mode-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    background: #ffffff;
+    border: 2px solid #e2e8f0;
+    border-bottom: 6px solid #cbd5e1;
+    border-radius: 20px;
+    padding: 1.4rem;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    opacity: 0;
+    animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.mode-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--level-accent);
+    border-bottom-color: var(--level-accent-dark);
+    box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.12);
+}
+
+.mode-card:active {
+    transform: translateY(3px);
+    border-bottom-width: 2px;
+}
+
+/* Featured Full-Width Card */
+.mode-card.featured {
+    grid-column: span 2;
+    background: linear-gradient(135deg, #ffffff 60%, #f8fafc 100%);
+    border-color: var(--level-accent);
+    border-bottom-color: var(--level-accent-dark);
+}
+
+.card-icon {
+    font-size: 2.2rem;
+    margin-bottom: 0.75rem;
+    background: #f1f5f9;
+    width: 54px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+}
+
+.mode-card.featured .card-icon {
+    background: color-mix(in srgb, var(--level-accent) 12%, white);
+}
+
+.card-body h3 {
+    margin: 0 0 0.35rem 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.card-body p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #64748b;
+    line-height: 1.4;
+}
+
+.card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #f1f5f9;
+}
+
+.xp-pill {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--level-accent);
+    background: color-mix(in srgb, var(--level-accent) 10%, white);
+    padding: 0.25rem 0.65rem;
+    border-radius: 8px;
+}
+
+.arrow-indicator {
+    font-weight: 800;
+    color: #94a3b8;
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.mode-card:hover .arrow-indicator {
+    transform: translateX(4px);
+    color: var(--level-accent);
+}
+
+/* Notification Badges */
+.status-badge {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.status-badge.urgent {
+    background: #fef3c7;
+    color: #d97706;
+    border: 1px solid #fde68a;
+    animation: pulse 2s infinite;
+}
+
+.status-badge.info {
+    background: #e0f2fe;
+    color: #0284c7;
+}
+
+/* Keyframes */
+@keyframes popIn {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 600px) {
+    .bento-grid {
+        grid-template-columns: 1fr;
+    }
+    .mode-card.featured {
+        grid-column: span 1;
+    }
+}

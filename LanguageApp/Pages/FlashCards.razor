@@ -1,0 +1,344 @@
+@page "/FlashCards"
+@implements IDisposable
+@using System
+@using Microsoft.AspNetCore.Components.Web
+@using WebApplicationTestSQL
+@using WebLASolution.Client
+@inject VocabularyLists Vocab
+@inject CurrentLevel currentLevel
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+
+
+<div class="Title">FLASH CARD PRACTICE</div>
+<div class="holder">
+    <!-- Chunk / Start Index Selector (0, 10, 20, 30...) -->
+    <div class="chunk-bar">
+        <span class="chunk-label">Start Index:</span>
+        @for (int start = 0; start < AllCards.Count; start += ChunkSize)
+        {
+            int chunkStart = start;
+            int endExclusive = Math.Min(chunkStart + ChunkSize, AllCards.Count);
+            <button type="button"
+                    class="chunk-btn @(SelectedStartIndex == chunkStart ? "active" : "")"
+                    @onclick="() => SelectChunk(chunkStart)">
+                @chunkStart–@(endExclusive - 1)
+            </button>
+        }
+
+        @if (SelectedStartIndex + ChunkSize < AllCards.Count)
+        {
+            <button type="button"
+                    class="chunk-btn next-btn"
+                    @onclick="() => SelectChunk(SelectedStartIndex + ChunkSize)">
+                Next +10 →
+            </button>
+        }
+    </div>
+
+    <!-- HUD -->
+    <div class="hud">
+        <span>State: @CardState</span>
+        <span>Review: @cardReviewTimer s</span>
+        <span>Card: @(CurrentSessionQueue.Count == 0 ? 0 : Math.Min(recallIndex + 1, CurrentSessionQueue.Count)) / @CurrentSessionQueue.Count</span>
+        <span>Mistakes Queue: @RevisitMistakes.Count</span>
+        <span>Mastered: @MasteredCards.Count / @ActiveChunkCards.Count</span>
+        <span>Score: @score</span>
+    </div>
+
+    <!-- 1 Flash Card Stage (4s preview -> 3 choices recall) -->
+    @if (CardState == cardState.Previewing && ActiveCard is not null)
+    {
+        <div class="flash-card-stage">
+            <FlashCard FrontText="@ActiveCard.Japanese"
+                       BackText="@ActiveCard.English" />
+        </div>
+    }
+    else if (CardState == cardState.Recalling && ActiveCard is not null)
+    {
+        <div class="flash-card-stage">
+            <FlashCard FrontText="@ActiveCard.Japanese"
+                       BackText="?" />
+        </div>
+    }
+    else if (CardState == cardState.Finished)
+    {
+        <div class="summary-box">
+            <h3>Chunk Complete (@SelectedStartIndex–@(Math.Min(SelectedStartIndex + ChunkSize, AllCards.Count) - 1))</h3>
+            <p>Mastered in this set: <strong>@MasteredCards.Count</strong> / @ActiveChunkCards.Count</p>
+            <p>Remaining Mistakes: <strong>@RevisitMistakes.Count</strong></p>
+            <div class="summary-actions">
+                @if (SelectedStartIndex + ChunkSize < AllCards.Count)
+                {
+                    <button type="button" class="button" @onclick="StartNextChunk">
+                        Continue to Next 10 (@(SelectedStartIndex + ChunkSize)+)
+                    </button>
+                }
+                <button type="button" class="button secondary" @onclick="StartChunkSession">
+                    Practice This Set Again
+                </button>
+            </div>
+        </div>
+    }
+
+    <!-- Start / Replay Button -->
+    @if (CardState != cardState.Finished)
+    {
+        <button type="button"
+                class="button"
+                @onclick="StartChunkSession"
+                disabled="@(CardState != cardState.Idle)">
+            @(CardState == cardState.Idle ? $"Start Set ({SelectedStartIndex}–{Math.Min(SelectedStartIndex + ChunkSize, AllCards.Count) - 1})" : "In Progress...")
+        </button>
+    }
+
+    <!-- 3 Answer Choices -->
+    <div class="answers">
+        @for (int i = 0; i < AnswerChoices.Count; i++)
+        {
+            int choiceIndex = i;
+            <button type="button"
+                    @onclick="() => SubmitAnswer(AnswerChoices[choiceIndex])"
+                    disabled="@(CardState != cardState.Recalling)">
+                @AnswerChoices[choiceIndex]
+            </button>
+        }
+    </div>
+</div>
+
+@code
+{
+    private const int ChunkSize = 10;
+    private const int PreviewSeconds = 4;
+    private const int TickMs = 100;
+
+    // Timers & progression
+    private int cardReviewTimer = PreviewSeconds;
+    private int score;
+    private int recallIndex;
+    private double elapsedMs;
+
+    // Active & tracked card lists
+    private selectedLevel SelectedLevel;
+    private List<LanguageModel> AllCards = new();
+    private int SelectedStartIndex;
+    private List<LanguageModel> ActiveChunkCards = new();
+    private List<LanguageModel> CurrentSessionQueue = new();
+    private List<LanguageModel> RevisitMistakes = new();
+    private HashSet<LanguageModel> MasteredCards = new();
+    private LanguageModel? ActiveCard;
+    private List<string> AnswerChoices = new();
+
+    private cardState CardState = cardState.Idle;
+    private CancellationTokenSource cts = new();
+
+    protected override void OnInitialized()
+    {
+        LoadCardsForCurrentLevel();
+        SelectChunk(0);
+        _ = RunTimerLoop();
+    }
+
+    private void SetLevelState()
+    {
+        SelectedLevel = currentLevel.CurrentLevelIndex switch
+        {
+            1 => selectedLevel.N4,
+            2 => selectedLevel.N3,
+            3 => selectedLevel.N2,
+            4 => selectedLevel.N1,
+            _ => selectedLevel.N5
+        };
+    }
+
+    private void LoadCardsForCurrentLevel()
+    {
+        SetLevelState();
+
+        AllCards = SelectedLevel switch
+        {
+            selectedLevel.N5 => Vocab.JLPT5VerbCards,
+            selectedLevel.N4 => Vocab.JLPT4VerbCards,
+            _ => Vocab.JLPT5VerbCards
+        };
+    }
+
+    private void SelectChunk(int startIndex)
+    {
+        if (AllCards.Count == 0)
+        {
+            SelectedStartIndex = 0;
+            ActiveChunkCards = new();
+            CurrentSessionQueue = new();
+            return;
+        }
+
+        int maxStart = ((AllCards.Count - 1) / ChunkSize) * ChunkSize;
+        SelectedStartIndex = Math.Clamp(startIndex, 0, maxStart);
+
+        ActiveChunkCards = AllCards
+            .Skip(SelectedStartIndex)
+            .Take(ChunkSize)
+            .ToList();
+
+        ResetSessionState();
+        CardState = cardState.Idle;
+    }
+
+    private void ResetSessionState()
+    {
+        score = 0;
+        recallIndex = 0;
+        elapsedMs = 0;
+        cardReviewTimer = PreviewSeconds;
+        ActiveCard = null;
+        AnswerChoices.Clear();
+        RevisitMistakes.Clear();
+        MasteredCards.Clear();
+        CurrentSessionQueue = ActiveChunkCards.ToList();
+    }
+
+    private void StartChunkSession()
+    {
+        if (ActiveChunkCards.Count == 0)
+            return;
+
+        ResetSessionState();
+        BeginPreviewForCurrentCard();
+    }
+
+    private void StartNextChunk()
+    {
+        SelectChunk(SelectedStartIndex + ChunkSize);
+        StartChunkSession();
+    }
+
+    private void BeginPreviewForCurrentCard()
+    {
+        if (recallIndex >= CurrentSessionQueue.Count)
+        {
+            // If there are mistakes queued from this round, append/run them at the end
+            if (RevisitMistakes.Count > 0)
+            {
+                CurrentSessionQueue.AddRange(RevisitMistakes);
+                RevisitMistakes.Clear();
+            }
+            else
+            {
+                ActiveCard = null;
+                AnswerChoices.Clear();
+                CardState = cardState.Finished;
+                return;
+            }
+        }
+
+        ActiveCard = CurrentSessionQueue[recallIndex];
+        AnswerChoices.Clear();
+        cardReviewTimer = PreviewSeconds;
+        elapsedMs = 0;
+        CardState = cardState.Previewing;
+    }
+
+    private void StartRecallForCurrentCard()
+    {
+        if (ActiveCard is null)
+            return;
+
+        CardState = cardState.Recalling;
+        AnswerChoices = BuildThreeChoices(ActiveCard);
+    }
+
+    private List<string> BuildThreeChoices(LanguageModel targetCard)
+    {
+        var pool = AllCards.Count >= 3 ? AllCards : ActiveChunkCards;
+
+        return pool
+            .Select(c => c.English)
+            .Distinct()
+            .Where(meaning => meaning != targetCard.English)
+            .OrderBy(_ => Random.Shared.Next())
+            .Take(2)
+            .Append(targetCard.English)
+            .OrderBy(_ => Random.Shared.Next())
+            .ToList();
+    }
+
+    private void SubmitAnswer(string chosenMeaning)
+    {
+        if (CardState != cardState.Recalling || ActiveCard is null)
+            return;
+
+        if (chosenMeaning == ActiveCard.English)
+        {
+            score++;
+            MasteredCards.Add(ActiveCard);
+        }
+        else
+        {
+            MasteredCards.Remove(ActiveCard);
+            if (!RevisitMistakes.Contains(ActiveCard))
+            {
+                RevisitMistakes.Add(ActiveCard);
+            }
+        }
+
+        recallIndex++;
+        BeginPreviewForCurrentCard();
+    }
+
+    private async Task RunTimerLoop()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(TickMs));
+            while (await timer.WaitForNextTickAsync(cts.Token))
+            {
+                if (CardState != cardState.Previewing)
+                    continue;
+
+                elapsedMs += TickMs;
+                if (elapsedMs >= 1000)
+                {
+                    elapsedMs -= 1000;
+                    if (cardReviewTimer > 1)
+                    {
+                        cardReviewTimer--;
+                    }
+                    else
+                    {
+                        cardReviewTimer = 0;
+                        StartRecallForCurrentCard();
+                    }
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Disposed cleanly
+        }
+    }
+
+    public void Dispose()
+    {
+        cts.Cancel();
+        cts.Dispose();
+    }
+
+    private enum cardState
+    {
+        Idle,
+        Previewing,
+        Recalling,
+        Finished
+    }
+
+    private enum selectedLevel
+    {
+        N5,
+        N4,
+        N3,
+        N2,
+        N1
+    }
+}
+

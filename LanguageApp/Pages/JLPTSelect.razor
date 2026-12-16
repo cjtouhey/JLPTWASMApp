@@ -1,0 +1,284 @@
+@page "/JLPTSelect"
+@using WebLASolution.Client
+@inject CurrentLevel currentLevel
+@inject NavigationManager Navigation
+
+<SimpleAnim />
+
+<div class="jlpt-page">
+    <img class="jlpt-bg" src="/JLPTBG.jpeg" alt="JLPT selection background" />
+    <div class="jlpt-bg-scrim" aria-hidden="true"></div>
+
+    <div class="jlpt-content">
+        <header class="jlpt-header">
+            <span class="jlpt-kicker">Japanese Language Proficiency Test</span>
+            <h1 class="jlpt-title">Select Your Level</h1>
+        </header>
+
+        <div class="button-holder">
+            @foreach (var level in Levels)
+            {
+                <button type="button"
+                        class="jlpt-btn jlpt-btn--@level.Code.ToLower()"
+                        @onclick="() => SelectLevel(level.Index)">
+                    <span class="jlpt-btn-sheen" aria-hidden="true"></span>
+                    <span class="jlpt-btn-body">
+                        <span class="jlpt-code">@level.Code</span>
+                        <span class="jlpt-label">@level.Label</span>
+                        <span class="jlpt-desc">@level.Description</span>
+                    </span>
+                    <span class="jlpt-arrow" aria-hidden="true">→</span>
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+
+    .jlpt-page {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+        min-height: 100vh;
+        padding: 40px 24px;
+        overflow: hidden;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .jlpt-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 0;
+        transform: scale(1.03);
+        filter: saturate(0.9) contrast(1.05);
+    }
+
+    /* Dark vignette so frosted cards and text stay crisp over any background photo */
+    .jlpt-bg-scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: radial-gradient(circle at center, rgba(10, 14, 26, 0.45) 0%, rgba(10, 14, 26, 0.78) 100%);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        width: 100%;
+        height: 100%;
+    }
+
+    .jlpt-content {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: 1280px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 32px;
+    }
+
+    .jlpt-header {
+        text-align: center;
+        color: #ffffff;
+    }
+
+    .jlpt-kicker {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.72);
+        margin-bottom: 6px;
+    }
+
+    .jlpt-title {
+        margin: 0;
+        font-size: clamp(1.75rem, 3vw, 2.5rem);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .button-holder {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: stretch;
+        gap: 18px;
+        width: 100%;
+    }
+
+    .jlpt-btn {
+        --accent: 147, 197, 253;
+        position: relative;
+        flex: 1 1 210px;
+        max-width: 240px;
+        min-height: 165px;
+        padding: 22px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: flex-start;
+        text-align: left;
+        color: #ffffff;
+        background: linear-gradient(165deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 20px;
+        box-shadow:
+            0 12px 28px rgba(0, 0, 0, 0.35),
+            inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        cursor: pointer;
+        overflow: hidden;
+        transition:
+            transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+            border-color 0.3s ease,
+            box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+            background 0.3s ease;
+    }
+
+    /* Subtle per-level accent tints */
+    .jlpt-btn--n5 { --accent: 110, 231, 183; }
+    .jlpt-btn--n4 { --accent: 125, 211, 252; }
+    .jlpt-btn--n3 { --accent: 196, 181, 253; }
+    .jlpt-btn--n2 { --accent: 253, 186, 116; }
+    .jlpt-btn--n1 { --accent: 251, 113, 133; }
+
+    /* Diagonal light sweep */
+    .jlpt-btn-sheen {
+        position: absolute;
+        top: -30%;
+        left: -130%;
+        width: 70%;
+        height: 160%;
+        background: linear-gradient(
+            115deg,
+            transparent 25%,
+            rgba(255, 255, 255, 0.22) 50%,
+            transparent 75%
+        );
+        transform: skewX(-18deg);
+        transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+    }
+
+    .jlpt-btn-body {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .jlpt-code {
+        display: inline-flex;
+        align-self: flex-start;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: rgb(var(--accent));
+        background: rgba(var(--accent), 0.16);
+        border: 1px solid rgba(var(--accent), 0.38);
+    }
+
+    .jlpt-label {
+        font-size: 1.3rem;
+        font-weight: 700;
+        line-height: 1.2;
+        margin-top: 2px;
+    }
+
+    .jlpt-desc {
+        font-size: 0.84rem;
+        color: rgba(255, 255, 255, 0.76);
+        line-height: 1.35;
+    }
+
+    .jlpt-arrow {
+        position: relative;
+        z-index: 1;
+        align-self: flex-end;
+        font-size: 1.1rem;
+        color: rgba(255, 255, 255, 0.75);
+        transform: translateX(0);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+    }
+
+    .jlpt-btn:hover {
+        transform: translateY(-7px);
+        background: linear-gradient(165deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1));
+        border-color: rgba(var(--accent), 0.75);
+        box-shadow:
+            0 20px 38px rgba(0, 0, 0, 0.45),
+            0 0 24px -4px rgba(var(--accent), 0.45),
+            inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .jlpt-btn:hover .jlpt-btn-sheen {
+        left: 140%;
+    }
+
+    .jlpt-btn:hover .jlpt-arrow {
+        color: rgb(var(--accent));
+        transform: translateX(5px);
+    }
+
+    .jlpt-btn:active {
+        transform: translateY(-2px) scale(0.985);
+        transition-duration: 0.1s;
+    }
+
+    .jlpt-btn:focus-visible {
+        outline: 3px solid rgb(var(--accent));
+        outline-offset: 4px;
+    }
+</style>
+
+@code {
+    private sealed record JlptOption(int Index, string Code, string Label, string Description);
+
+    private static readonly JlptOption[] Levels =
+    [
+        new(0, "N5", "JLPT 5", "Basic everyday Japanese"),
+        new(1, "N4", "JLPT 4", "Core grammar & phrases"),
+        new(2, "N3", "JLPT 3", "Bridging basic & fluent"),
+        new(3, "N2", "JLPT 2", "Natural everyday & work"),
+        new(4, "N1", "JLPT 1", "Advanced & nuanced")
+    ];
+
+    protected override void OnInitialized()
+    {
+        Console.WriteLine("Study type: " + currentLevel.CurrentStudyType);
+    }
+
+    private void SelectLevel(int index)
+    {
+        currentLevel.CurrentLevelIndex = index;
+
+        if (currentLevel.CurrentStudyType == 1) //Vocab
+        {
+            Navigation.NavigateTo("/vocab-hub");
+        }
+        
+        else if (currentLevel.CurrentStudyType == 0) // Convo
+        {
+            Navigation.NavigateTo("/study-hub");
+        }
+        
+        else if (currentLevel.CurrentStudyType == 2) // Grammar
+        {
+          //  Navigation.NavigateTo("/study-hub");
+        }
+        
+       
+    }
+}

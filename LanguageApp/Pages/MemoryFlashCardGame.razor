@@ -1,0 +1,309 @@
+@page "/MemoryFlashCardGame"
+@implements IDisposable
+@using System
+@using Microsoft.AspNetCore.Components.Web
+@using WebApplicationTestSQL
+@using WebLASolution.Client
+@inject ConversationService Conversations
+@inject VocabularyLists Vocab
+@inject CurrentLevel currentLevel
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+
+<div class="holder">
+    @if (CardState == cardState.CardsIn && CurrentRoundCards.Count >= 3)
+    {
+        <div class="flash-card1" style="transform: translate(@(flashCard1x)px, @(heighty)px);">
+            <FlashCard FrontText="@CurrentRoundCards[0].Japanese"
+                       BackText="@CurrentRoundCards[0].English" />
+        </div>
+
+        <div class="flash-card2" style="transform: translate(@(flashCard2x)px, @(heighty)px);">
+            <FlashCard FrontText="@CurrentRoundCards[1].Japanese"
+                       BackText="@CurrentRoundCards[1].English" />
+        </div>
+
+        <div class="flash-card3" style="transform: translate(@(flashCard3x)px, @(heighty)px);">
+            <FlashCard FrontText="@CurrentRoundCards[2].Japanese"
+                       BackText="@CurrentRoundCards[2].English" />
+        </div>
+    }
+    else if (CardState == cardState.Recalling && ActiveCard is not null)
+    {
+        <div class="flash-card2" style="transform: translate(0px, @(heighty)px);">
+            <FlashCard FrontText="@ActiveCard.Japanese"
+                       BackText="?" />
+        </div>
+    }
+
+    <div class="hud">
+        <span>State: @CardState</span>
+        <span>Review: @cardReviewTimer s</span>
+        <span>Word: @(recallIndex + 1) / @CurrentRoundCards.Count</span>
+        <span>Game: @timer / @maxTime s</span>
+        <span>Score: @score</span>
+    </div>
+
+    <button class="button"
+            @onclick="StartGame"
+            disabled="@(CardState != cardState.Idle && CardState != cardState.Finished)">
+        StartGame
+    </button>
+
+    <div class="answers">
+        @for (int i = 0; i < AnswerChoices.Count; i++)
+        {
+            int choiceIndex = i;
+            <button @onclick="() => SubmitAnswer(AnswerChoices[choiceIndex])"
+                    disabled="@(CardState != cardState.Recalling)">
+                @AnswerChoices[choiceIndex]
+            </button>
+        }
+    </div>
+</div>
+
+@code
+{
+    // Transform positions
+    double flashCard1x, flashCard2x, flashCard3x;
+    double heighty;
+
+    // Game timer variables
+    public int timer;
+    public int maxTime = 60;
+    public int cardReviewTimer;
+    public int maxCardReviewTime = 10;
+
+    // Score & recall progression
+    int score;
+    int recallIndex;
+    double elapsedMs;
+    LanguageModel? ActiveCard;
+
+    // State machines
+    cardState CardState = cardState.Idle;
+    timerState TimerState = timerState.Stopped;
+
+    bool startGames;
+
+    // Threaded Task objects
+    int frameTime = 100;
+    CancellationTokenSource cts = new();
+
+    // Get list from Vocab list class
+    selectedLevel SelectedLevel;
+    List<LanguageModel> AllCards = new();
+    List<LanguageModel> CurrentRoundCards { get; set; } = new();
+
+    // Choices
+    List<string> AnswerChoices { get; set; } = new();
+
+    protected override void OnInitialized()
+    {
+        LoadCardsForCurrentLevel();
+
+        if (AllCards.Count > 0)
+        {
+            int randomNumber = Random.Shared.Next(0, AllCards.Count);
+            CurrentRoundCards = new List<LanguageModel>
+            {
+                AllCards[randomNumber],
+                AllCards[randomNumber],
+                AllCards[randomNumber]
+            };
+        }
+
+        _ = RunFixedUpdateLoop();
+    }
+
+    async Task RunFixedUpdateLoop()
+    {
+        try
+        {
+            await FixedUpdate.UpdateAsync(cts.Token, OnFixedTick, frameTime);
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected when component is disposed
+        }
+    }
+
+    void SetLevelState()
+    {
+        SelectedLevel = currentLevel.CurrentLevelIndex switch
+        {
+            1 => selectedLevel.N4,
+            2 => selectedLevel.N3,
+            3 => selectedLevel.N2,
+            4 => selectedLevel.N1,
+            _ => selectedLevel.N5
+        };
+    }
+
+    void LoadCardsForCurrentLevel()
+    {
+        SetLevelState();
+
+        AllCards = SelectedLevel switch
+        {
+            selectedLevel.N5 => Vocab.JLPT5VerbCards,
+            selectedLevel.N4 => Vocab.JLPT4VerbCards,
+            selectedLevel.N3 => Vocab.JLPT3VerbCards,
+            selectedLevel.N2 => Vocab.JLPT2VerbCards,
+            selectedLevel.N1 => Vocab.JLPT1VerbCards,
+            _ => Vocab.JLPT5VerbCards
+        };
+    }
+
+    void OnFixedTick()
+    {
+        if (TimerState != timerState.Started)
+            return;
+
+        elapsedMs += frameTime;
+        if (elapsedMs < 1000)
+            return;
+
+        elapsedMs -= 1000;
+        GameTick();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    void GameTick()
+    {
+        if (timer > 0)
+        {
+            timer--;
+        }
+        else
+        {
+            CardState = cardState.Finished;
+            TimerState = timerState.Stopped;
+            startGames = false;
+            return;
+        }
+
+        if (CardState == cardState.CardsIn)
+        {
+            if (cardReviewTimer > 0)
+            {
+                cardReviewTimer--;
+            }
+            else
+            {
+                StartRecallSequence();
+            }
+        }
+    }
+
+    void StartGame()
+    {
+        LoadCardsForCurrentLevel();
+
+        score = 0;
+        elapsedMs = 0;
+        timer = maxTime;
+        startGames = true;
+        TimerState = timerState.Started;
+
+        LoadNextSet();
+        FlashCardsIn();
+    }
+
+    void FlashCardsIn()
+    {
+        CardState = cardState.CardsIn;
+        cardReviewTimer = maxCardReviewTime;
+        ActiveCard = null;
+        AnswerChoices.Clear();
+
+        flashCard1x = -220;
+        flashCard2x = 0;
+        flashCard3x = 220;
+        heighty = 0;
+    }
+
+    void LoadNextSet()
+    {
+        CurrentRoundCards = AllCards
+            .OrderBy(_ => Random.Shared.Next())
+            .Take(3)
+            .ToList();
+    }
+
+    void StartRecallSequence()
+    {
+        CardState = cardState.Recalling;
+        recallIndex = 0;
+        ShowCurrentRecallCard();
+    }
+
+    void ShowCurrentRecallCard()
+    {
+        if (recallIndex >= CurrentRoundCards.Count)
+        {
+            CardState = cardState.ChangeCards;
+            LoadNextSet();
+            FlashCardsIn();
+            return;
+        }
+
+        ActiveCard = CurrentRoundCards[recallIndex];
+
+        AnswerChoices = AllCards
+            .Select(c => c.English)
+            .Distinct()
+            .Where(m => m != ActiveCard.English)
+            .OrderBy(_ => Random.Shared.Next())
+            .Take(2)
+            .Append(ActiveCard.English)
+            .OrderBy(_ => Random.Shared.Next())
+            .ToList();
+    }
+
+    void SubmitAnswer(string chosenMeaning)
+    {
+        if (CardState != cardState.Recalling || ActiveCard is null)
+            return;
+
+        if (chosenMeaning == ActiveCard.English)
+        {
+            score++;
+        }
+
+        recallIndex++;
+        ShowCurrentRecallCard();
+    }
+
+    public void Dispose()
+    {
+        cts.Cancel();
+        cts.Dispose();
+    }
+
+    enum cardState
+    {
+        Idle,
+        Started,
+        CardsIn,
+        Recalling,
+        ChangeCards,
+        CardOut,
+        Finished
+    }
+
+    enum timerState
+    {
+        Stopped,
+        Started
+    }
+
+    enum selectedLevel
+    {
+        N5,
+        N4,
+        N3,
+        N2,
+        N1
+    }
+}
+

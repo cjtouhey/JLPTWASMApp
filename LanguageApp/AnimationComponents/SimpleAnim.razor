@@ -1,0 +1,99 @@
+@implements IDisposable
+
+<div style="position: fixed; inset: 0; width: 100vw; height: 100vh; background: transparent; overflow: hidden; pointer-events: none; z-index: @zIndex;">
+    @foreach (var petal in petals)
+    {
+        <div style="@GetPetalStyle(petal)">🌸</div>
+    }
+</div>
+
+@code {
+    private CancellationTokenSource? cts;
+    private readonly Random rng = new();
+    private readonly List<SakuraPetal> petals = new();
+
+    public int fps = 60;
+    public int zIndex = 9999;
+    public int petalCount = 25;
+    public float areaWidth = 1920f;     // matches full-screen overlay span
+    public float areaHeight = 1080f;
+    public float fallSpeedY = 35f;
+    public float swayAmplitude = 25f;
+    public float swayFrequency = 2.2f;
+    public float windX = 8f;
+
+    protected override void OnInitialized()
+    {
+        for (int i = 0; i < petalCount; i++)
+        {
+            var petal = new SakuraPetal();
+            petal.Reset(areaWidth, areaHeight, rng, randomStartY: true);
+            petals.Add(petal);
+        }
+
+        cts = new CancellationTokenSource();
+        _ = FixedUpdate.UpdateAsync(cts.Token, animate, fps);
+    }
+
+    void animate()
+    {
+        if (cts is null || cts.IsCancellationRequested)
+            return;
+
+        float dt = 1f / Math.Max(1, fps);
+
+        foreach (var petal in petals)
+        {
+            petal.Phase += swayFrequency * dt;
+
+            float zigVx = MathF.Cos(petal.Phase) * swayAmplitude * swayFrequency;
+
+            petal.X += (zigVx + windX) * dt;
+            petal.Y += (fallSpeedY * petal.SpeedScale) * dt;
+            petal.Rotation += petal.SpinSpeed * dt;
+
+            if (petal.Y > areaHeight + 24f)
+            {
+                petal.Reset(areaWidth, areaHeight, rng, randomStartY: false);
+            }
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string GetPetalStyle(SakuraPetal p) =>
+        $"position: absolute; " +
+        $"left: {p.X.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}px; " +
+        $"top: {p.Y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}px; " +
+        $"transform: translate(-50%, -50%) rotate({p.Rotation.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}deg) scale({p.Scale.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}); " +
+        $"pointer-events: none; user-select: none;";
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = null;
+    }
+
+    private sealed class SakuraPetal
+    {
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Phase { get; set; }
+        public float Rotation { get; set; }
+        public float SpinSpeed { get; set; }
+        public float SpeedScale { get; set; }
+        public float Scale { get; set; }
+
+        public void Reset(float width, float height, Random rng, bool randomStartY)
+        {
+            Scale = 0.7f + rng.NextSingle() * 0.7f;
+            SpeedScale = 0.75f + rng.NextSingle() * 0.5f;
+            X = rng.NextSingle() * Math.Max(100f, width);
+            Y = randomStartY ? rng.NextSingle() * height : -24f - rng.NextSingle() * 40f;
+            Phase = rng.NextSingle() * MathF.PI * 2f;
+            Rotation = rng.NextSingle() * 360f;
+            SpinSpeed = (rng.NextSingle() - 0.5f) * 120f;
+        }
+    }
+}
